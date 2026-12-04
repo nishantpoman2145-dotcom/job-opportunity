@@ -1,0 +1,502 @@
+{
+  "entities": {
+    "UserWorkspace": {
+      "title": "UserWorkspace",
+      "description": "Private user workspace storing profile identity, saved job IDs, matcher quiz answers, and Round 1 Hackathon Plan draft.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the workspace owner."
+        },
+        "authorType": {
+          "type": "string",
+          "enum": ["employee", "company", "household"],
+          "description": "Account type for StepUp profile."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "description": "Display name of the student, company, or household."
+        },
+        "headline": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 140,
+          "description": "Short role or profile headline."
+        },
+        "cityOrArea": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100,
+          "description": "City or local neighborhood."
+        },
+        "familyName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "description": "Family or company team name."
+        },
+        "savedJobIds": {
+          "type": "array",
+          "description": "Bounded list of up to 50 saved job listing IDs."
+        },
+        "quizAnswers": {
+          "type": "object",
+          "description": "Stored Job Matcher Quiz selections."
+        },
+        "planDraft": {
+          "type": "object",
+          "description": "Stored Round 1 Hackathon Plan PDF draft fields."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "authorType",
+        "displayName",
+        "headline",
+        "cityOrArea",
+        "familyName",
+        "savedJobIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FamilyMember": {
+      "title": "FamilyMember",
+      "description": "A family or team member entry belonging to a user workspace.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "relationOrRole": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "skillOrQualification": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "relationOrRole",
+        "skillOrQualification",
+        "createdAt"
+      ]
+    },
+    "StudentApplication": {
+      "title": "StudentApplication",
+      "description": "A job application submitted by a student, stored privately under their workspace.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "jobId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "jobTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "employer": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "applicantName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "contact": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 80
+        },
+        "collegeOrArea": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "preferredShift": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "note": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "submittedAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "jobId",
+        "jobTitle",
+        "employer",
+        "applicantName",
+        "contact",
+        "collegeOrArea",
+        "preferredShift",
+        "note",
+        "submittedAt",
+        "createdAt"
+      ]
+    },
+    "JobPin": {
+      "title": "JobPin",
+      "description": "A company or household job opening pinned with Google Maps coordinates.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "tierId": {
+          "type": "string",
+          "enum": ["tier-1", "tier-2", "tier-3", "tier-4"]
+        },
+        "categoryLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "employer": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "workplaceType": {
+          "type": "string",
+          "enum": ["company", "household"]
+        },
+        "location": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "placeId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "shiftType": {
+          "type": "string",
+          "enum": ["Flexible Student", "Day Shift", "Night Shift", "Full-Time"]
+        },
+        "hoursPerWeek": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "studentFriendly": {
+          "type": "boolean"
+        },
+        "payDisplay": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "payMinMonthly": {
+          "type": "number"
+        },
+        "payMaxMonthly": {
+          "type": "number"
+        },
+        "environment": {
+          "type": "string",
+          "enum": ["outdoor", "driving", "desk", "leadership"]
+        },
+        "requiredCredential": {
+          "type": "string",
+          "enum": ["school", "license", "diploma", "degree"]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 600
+        },
+        "dailyDuties": {
+          "type": "array"
+        },
+        "requirements": {
+          "type": "array"
+        },
+        "documentsNeeded": {
+          "type": "array"
+        },
+        "growthNextRole": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "growthTargetTier": {
+          "type": "string",
+          "enum": ["tier-1", "tier-2", "tier-3", "tier-4"]
+        },
+        "postedLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "visibility",
+        "title",
+        "tierId",
+        "categoryLabel",
+        "employer",
+        "workplaceType",
+        "location",
+        "lat",
+        "lng",
+        "placeId",
+        "shiftType",
+        "hoursPerWeek",
+        "studentFriendly",
+        "payDisplay",
+        "payMinMonthly",
+        "payMaxMonthly",
+        "environment",
+        "requiredCredential",
+        "summary",
+        "dailyDuties",
+        "requirements",
+        "documentsNeeded",
+        "growthNextRole",
+        "growthTargetTier",
+        "postedLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SocialPost": {
+      "title": "SocialPost",
+      "description": "Certificate, qualification, or opportunity post published by a student, company, or household with a 2mm blue or green intent marker.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public"]
+        },
+        "authorType": {
+          "type": "string",
+          "enum": ["employee", "company", "household"]
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "authorHeadline": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 140
+        },
+        "locationLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "opportunityIntent": {
+          "type": "string",
+          "enum": ["giving", "finding"]
+        },
+        "postKind": {
+          "type": "string",
+          "enum": ["Certificate", "Qualification", "Work Showcase", "Hiring Update"]
+        },
+        "credentialTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "issuerOrContext": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 140
+        },
+        "caption": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 600
+        },
+        "attachmentName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 140
+        },
+        "attachmentMime": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "attachmentDataUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 650000
+        },
+        "likesCount": {
+          "type": "number"
+        },
+        "createdAtLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "visibility",
+        "authorType",
+        "authorName",
+        "authorHeadline",
+        "locationLabel",
+        "opportunityIntent",
+        "postKind",
+        "credentialTitle",
+        "issuerOrContext",
+        "caption",
+        "attachmentName",
+        "attachmentMime",
+        "attachmentDataUrl",
+        "likesCount",
+        "createdAtLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PostLike": {
+      "title": "PostLike",
+      "description": "Endorsement record tracking a user's like on a social post.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserWorkspace" },
+      "description": "Private user workspace storing profile info, saved job IDs, matcher quiz answers, and Round 1 Plan draft."
+    },
+    "/users/{userId}/familyMembers/{memberId}": {
+      "schema": { "$ref": "#/entities/FamilyMember" },
+      "description": "Family or company team members belonging to the user's profile."
+    },
+    "/users/{userId}/applications/{applicationId}": {
+      "schema": { "$ref": "#/entities/StudentApplication" },
+      "description": "Private job applications submitted by the student."
+    },
+    "/jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/JobPin" },
+      "description": "Publicly discoverable workplace and household job pins created by authenticated users."
+    },
+    "/socialPosts/{postId}": {
+      "schema": { "$ref": "#/entities/SocialPost" },
+      "description": "Publicly discoverable certificate and opportunity posts with 2mm blue/green dot markers."
+    },
+    "/socialPosts/{postId}/likes/{likeUserId}": {
+      "schema": { "$ref": "#/entities/PostLike" },
+      "description": "Per-user endorsement records synchronized atomically with SocialPost.likesCount."
+    }
+  }
+}

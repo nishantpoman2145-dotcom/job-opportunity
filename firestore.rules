@@ -1,0 +1,388 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default-deny all reads and writes
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isWorkspaceOwner(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId)) &&
+        get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+    }
+
+    // Entity validation blueprints
+    function isValidQuizAnswers(quiz) {
+      return quiz is map &&
+        quiz.keys().hasAll(['availability', 'environment', 'credential', 'goal']) &&
+        quiz.keys().hasOnly(['availability', 'environment', 'credential', 'goal']) &&
+        quiz.availability in ['', 'part-time-day', 'night-weekend', 'full-time'] &&
+        quiz.environment in ['', 'outdoor', 'driving', 'desk', 'leadership'] &&
+        quiz.credential in ['', 'school', 'license', 'diploma', 'degree'] &&
+        quiz.goal in ['', 'quick-income', 'skill-building', 'management-track'];
+    }
+
+    function isValidPlanDraft(plan) {
+      return plan is map &&
+        plan.keys().hasAll([
+          'projectTitle', 'tagline', 'hackathonName', 'trackName', 'teamName',
+          'leaderName', 'teamMembers', 'collegeName', 'submissionDate',
+          'problemStatement', 'proposedSolution', 'targetUsers', 'futureScope'
+        ]) &&
+        plan.keys().hasOnly([
+          'projectTitle', 'tagline', 'hackathonName', 'trackName', 'teamName',
+          'leaderName', 'teamMembers', 'collegeName', 'submissionDate',
+          'problemStatement', 'proposedSolution', 'targetUsers', 'futureScope'
+        ]) &&
+        isValidString(plan.projectTitle, 0, 160) &&
+        isValidString(plan.tagline, 0, 260) &&
+        isValidString(plan.hackathonName, 0, 160) &&
+        isValidString(plan.trackName, 0, 160) &&
+        isValidString(plan.teamName, 0, 120) &&
+        isValidString(plan.leaderName, 0, 120) &&
+        isValidString(plan.teamMembers, 0, 400) &&
+        isValidString(plan.collegeName, 0, 160) &&
+        isValidString(plan.submissionDate, 0, 80) &&
+        isValidString(plan.problemStatement, 0, 2000) &&
+        isValidString(plan.proposedSolution, 0, 2000) &&
+        isValidString(plan.targetUsers, 0, 2000) &&
+        isValidString(plan.futureScope, 0, 2000);
+    }
+
+    function isValidUserWorkspace(data) {
+      return data.keys().hasAll([
+        'ownerId', 'authorType', 'displayName', 'headline',
+        'cityOrArea', 'familyName', 'savedJobIds', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'authorType', 'displayName', 'headline',
+        'cityOrArea', 'familyName', 'savedJobIds', 'quizAnswers',
+        'planDraft', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      data.authorType in ['employee', 'company', 'household'] &&
+      isValidString(data.displayName, 0, 80) &&
+      isValidString(data.headline, 0, 140) &&
+      isValidString(data.cityOrArea, 0, 100) &&
+      isValidString(data.familyName, 0, 80) &&
+      data.savedJobIds is list &&
+      data.savedJobIds.size() <= 50 &&
+      (data.savedJobIds.size() == 0 || (data.savedJobIds[0] is string && data.savedJobIds[0].size() <= 128)) &&
+      (!('quizAnswers' in data) || isValidQuizAnswers(data.quizAnswers)) &&
+      (!('planDraft' in data) || isValidPlanDraft(data.planDraft)) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidFamilyMember(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'relationOrRole', 'skillOrQualification', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'name', 'relationOrRole', 'skillOrQualification', 'createdAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidString(data.name, 2, 80) &&
+        isValidString(data.relationOrRole, 2, 80) &&
+        isValidString(data.skillOrQualification, 1, 120) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidStudentApplication(data) {
+      return data.keys().hasAll([
+        'ownerId', 'jobId', 'jobTitle', 'employer', 'applicantName',
+        'contact', 'collegeOrArea', 'preferredShift', 'note', 'submittedAt', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'jobId', 'jobTitle', 'employer', 'applicantName',
+        'contact', 'collegeOrArea', 'preferredShift', 'note', 'submittedAt', 'createdAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      isValidId(data.jobId) &&
+      isValidString(data.jobTitle, 2, 120) &&
+      isValidString(data.employer, 2, 120) &&
+      isValidString(data.applicantName, 2, 80) &&
+      isValidString(data.contact, 4, 80) &&
+      isValidString(data.collegeOrArea, 0, 120) &&
+      isValidString(data.preferredShift, 1, 60) &&
+      isValidString(data.note, 0, 500) &&
+      isValidString(data.submittedAt, 1, 40) &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidJobPin(data) {
+      return data.keys().hasAll([
+        'ownerId', 'visibility', 'title', 'tierId', 'categoryLabel', 'employer',
+        'workplaceType', 'location', 'lat', 'lng', 'placeId', 'shiftType',
+        'hoursPerWeek', 'studentFriendly', 'payDisplay', 'payMinMonthly',
+        'payMaxMonthly', 'environment', 'requiredCredential', 'summary',
+        'dailyDuties', 'requirements', 'documentsNeeded', 'growthNextRole',
+        'growthTargetTier', 'postedLabel', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'visibility', 'title', 'tierId', 'categoryLabel', 'employer',
+        'workplaceType', 'location', 'lat', 'lng', 'placeId', 'shiftType',
+        'hoursPerWeek', 'studentFriendly', 'payDisplay', 'payMinMonthly',
+        'payMaxMonthly', 'environment', 'requiredCredential', 'summary',
+        'dailyDuties', 'requirements', 'documentsNeeded', 'growthNextRole',
+        'growthTargetTier', 'postedLabel', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      data.visibility == 'public' &&
+      isValidString(data.title, 2, 120) &&
+      data.tierId in ['tier-1', 'tier-2', 'tier-3', 'tier-4'] &&
+      isValidString(data.categoryLabel, 2, 80) &&
+      isValidString(data.employer, 2, 100) &&
+      data.workplaceType in ['company', 'household'] &&
+      isValidString(data.location, 2, 160) &&
+      data.lat is number && data.lat >= -90 && data.lat <= 90 &&
+      data.lng is number && data.lng >= -180 && data.lng <= 180 &&
+      isValidString(data.placeId, 0, 200) &&
+      data.shiftType in ['Flexible Student', 'Day Shift', 'Night Shift', 'Full-Time'] &&
+      isValidString(data.hoursPerWeek, 1, 40) &&
+      data.studentFriendly is bool &&
+      isValidString(data.payDisplay, 1, 60) &&
+      data.payMinMonthly is number && data.payMinMonthly >= 0 && data.payMinMonthly <= 1000000 &&
+      data.payMaxMonthly is number && data.payMaxMonthly >= data.payMinMonthly && data.payMaxMonthly <= 1000000 &&
+      data.environment in ['outdoor', 'driving', 'desk', 'leadership'] &&
+      data.requiredCredential in ['school', 'license', 'diploma', 'degree'] &&
+      isValidString(data.summary, 2, 600) &&
+      data.dailyDuties is list && data.dailyDuties.size() >= 1 && data.dailyDuties.size() <= 10 &&
+      data.dailyDuties[0] is string && data.dailyDuties[0].size() <= 300 &&
+      data.requirements is list && data.requirements.size() >= 1 && data.requirements.size() <= 10 &&
+      data.requirements[0] is string && data.requirements[0].size() <= 300 &&
+      data.documentsNeeded is list && data.documentsNeeded.size() >= 1 && data.documentsNeeded.size() <= 10 &&
+      data.documentsNeeded[0] is string && data.documentsNeeded[0].size() <= 150 &&
+      isValidString(data.growthNextRole, 2, 100) &&
+      data.growthTargetTier in ['tier-1', 'tier-2', 'tier-3', 'tier-4'] &&
+      isValidString(data.postedLabel, 1, 40) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidSocialPost(data) {
+      return data.keys().hasAll([
+        'ownerId', 'visibility', 'authorType', 'authorName', 'authorHeadline',
+        'locationLabel', 'opportunityIntent', 'postKind', 'credentialTitle',
+        'issuerOrContext', 'caption', 'attachmentName', 'attachmentMime',
+        'attachmentDataUrl', 'likesCount', 'createdAtLabel', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'visibility', 'authorType', 'authorName', 'authorHeadline',
+        'locationLabel', 'opportunityIntent', 'postKind', 'credentialTitle',
+        'issuerOrContext', 'caption', 'attachmentName', 'attachmentMime',
+        'attachmentDataUrl', 'likesCount', 'createdAtLabel', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.visibility == 'public' &&
+      data.authorType in ['employee', 'company', 'household'] &&
+      isValidString(data.authorName, 2, 80) &&
+      isValidString(data.authorHeadline, 0, 140) &&
+      isValidString(data.locationLabel, 1, 120) &&
+      data.opportunityIntent in ['giving', 'finding'] &&
+      data.postKind in ['Certificate', 'Qualification', 'Work Showcase', 'Hiring Update'] &&
+      isValidString(data.credentialTitle, 2, 140) &&
+      isValidString(data.issuerOrContext, 0, 140) &&
+      isValidString(data.caption, 2, 600) &&
+      isValidString(data.attachmentName, 0, 140) &&
+      isValidString(data.attachmentMime, 0, 80) &&
+      isValidString(data.attachmentDataUrl, 0, 650000) &&
+      data.likesCount is int && data.likesCount >= 0 &&
+      isValidString(data.createdAtLabel, 1, 40) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidPostLike(data) {
+      return data.keys().hasAll(['ownerId', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'createdAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.createdAt is timestamp;
+    }
+
+    // Private User Workspace
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser() &&
+        isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserWorkspace(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserWorkspace(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['authorType', 'displayName', 'headline', 'cityOrArea', 'familyName', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['savedJobIds', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['quizAnswers', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['planDraft', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['authorType', 'displayName', 'headline', 'cityOrArea', 'familyName', 'savedJobIds', 'quizAnswers', 'planDraft', 'updatedAt'])
+        );
+      allow delete: if isVerifiedUser() && isOwner(userId) && isValidId(userId);
+
+      // Family / Team Members subcollection (Master Gate)
+      match /familyMembers/{memberId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(memberId) && isWorkspaceOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(memberId) &&
+          isValidFamilyMember(incoming()) &&
+          incoming().createdAt == request.time &&
+          isWorkspaceOwner(userId);
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && isValidId(memberId) && isWorkspaceOwner(userId);
+      }
+
+      // Private Student Applications subcollection (Master Gate)
+      match /applications/{applicationId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(applicationId) && isWorkspaceOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(applicationId) &&
+          isValidStudentApplication(incoming()) &&
+          incoming().createdAt == request.time &&
+          isWorkspaceOwner(userId);
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && isValidId(applicationId) && isWorkspaceOwner(userId);
+      }
+    }
+
+    // Public Job Pins (Companies & Households)
+    match /jobs/{jobId} {
+      allow get: if isSignedIn() && isValidId(jobId) && (existing().visibility == 'public' || existing().ownerId == request.auth.uid);
+      allow list: if isSignedIn() && (resource.data.visibility == 'public' || resource.data.ownerId == request.auth.uid);
+      allow create: if isVerifiedUser() &&
+        isValidId(jobId) &&
+        isValidJobPin(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(jobId) &&
+        isValidJobPin(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'tierId', 'categoryLabel', 'employer', 'workplaceType',
+          'location', 'lat', 'lng', 'placeId', 'shiftType', 'hoursPerWeek',
+          'studentFriendly', 'payDisplay', 'payMinMonthly', 'payMaxMonthly',
+          'environment', 'requiredCredential', 'summary', 'dailyDuties',
+          'requirements', 'documentsNeeded', 'growthNextRole', 'growthTargetTier',
+          'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(jobId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Social Feed Posts (Certificates & Opportunities with 2mm dot markers)
+    match /socialPosts/{postId} {
+      allow get: if isSignedIn() && isValidId(postId) && (existing().visibility == 'public' || existing().ownerId == request.auth.uid);
+      allow list: if isSignedIn() && (resource.data.visibility == 'public' || resource.data.ownerId == request.auth.uid);
+      allow create: if isVerifiedUser() &&
+        isValidId(postId) &&
+        isValidSocialPost(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().likesCount == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(postId) &&
+        isValidSocialPost(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            existing().ownerId == request.auth.uid &&
+            incoming().likesCount == existing().likesCount &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'authorType', 'authorName', 'authorHeadline', 'locationLabel',
+              'opportunityIntent', 'postKind', 'credentialTitle', 'issuerOrContext',
+              'caption', 'attachmentName', 'attachmentMime', 'attachmentDataUrl', 'updatedAt'
+            ])
+          ) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
+            (
+              (
+                incoming().likesCount == existing().likesCount + 1 &&
+                !exists(/databases/$(database)/documents/socialPosts/$(postId)/likes/$(request.auth.uid)) &&
+                existsAfter(/databases/$(database)/documents/socialPosts/$(postId)/likes/$(request.auth.uid))
+              ) ||
+              (
+                incoming().likesCount == existing().likesCount - 1 &&
+                exists(/databases/$(database)/documents/socialPosts/$(postId)/likes/$(request.auth.uid)) &&
+                !existsAfter(/databases/$(database)/documents/socialPosts/$(postId)/likes/$(request.auth.uid))
+              )
+            )
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(postId) && existing().ownerId == request.auth.uid;
+
+      // Per-user Likes subcollection
+      match /likes/{likeUserId} {
+        allow get: if isSignedIn() && isValidId(postId) && isValidId(likeUserId) &&
+          (likeUserId == request.auth.uid || get(/databases/$(database)/documents/socialPosts/$(postId)).data.visibility == 'public');
+        allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isValidId(postId) &&
+          isValidId(likeUserId) &&
+          isOwner(likeUserId) &&
+          isValidPostLike(incoming()) &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/socialPosts/$(postId)) &&
+          getAfter(/databases/$(database)/documents/socialPosts/$(postId)).data.likesCount ==
+            get(/databases/$(database)/documents/socialPosts/$(postId)).data.likesCount + 1;
+        allow update: if false;
+        allow delete: if isVerifiedUser() &&
+          isValidId(postId) &&
+          isValidId(likeUserId) &&
+          isOwner(likeUserId) &&
+          exists(/databases/$(database)/documents/socialPosts/$(postId)) &&
+          getAfter(/databases/$(database)/documents/socialPosts/$(postId)).data.likesCount ==
+            get(/databases/$(database)/documents/socialPosts/$(postId)).data.likesCount - 1;
+      }
+    }
+  }
+}

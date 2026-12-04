@@ -1,0 +1,6 @@
+{
+  "name": "StepUp — Student Job Board & Career Tier Explorer",
+  "description": "Student-first job discovery portal and career ladder explorer covering entry-level field roles like watchman, worker, and driver up to supervisory and management positions, with a smart job matcher quiz and Round 1 Hackathon Plan PDF exporter.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
